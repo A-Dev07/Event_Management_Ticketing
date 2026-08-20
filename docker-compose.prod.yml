@@ -1,0 +1,56 @@
+# Production-shaped stack for self-hosting.
+#
+# The managed path (Atlas + Render + Vercel) is what docs/DEPLOYMENT.md
+# describes and what this project targets. This file exists for anyone
+# running the whole thing on a single VPS instead.
+#
+#   docker compose -f docker-compose.prod.yml up -d --build
+
+services:
+  mongo:
+    image: mongo:7
+    restart: always
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-eventhub}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?set MONGO_PASSWORD}
+    volumes:
+      - mongo-data:/data/db
+    # No published port — only the API needs to reach it, over the internal
+    # network. Exposing 27017 on a public host is how databases get wiped.
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  server:
+    build:
+      context: ./server
+      target: production
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      NODE_ENV: production
+      MONGO_URI: mongodb://${MONGO_USER:-eventhub}:${MONGO_PASSWORD}@mongo:27017/eventhub?authSource=admin
+    env_file:
+      - ./server/.env
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  client:
+    build:
+      context: ./client
+      target: production
+      args:
+        VITE_API_URL: ${VITE_API_URL:?set VITE_API_URL}
+        VITE_STRIPE_PUBLISHABLE_KEY: ${VITE_STRIPE_PUBLISHABLE_KEY:-}
+    restart: always
+    ports:
+      - "80:80"
+    depends_on:
+      - server
+
+volumes:
+  mongo-data:

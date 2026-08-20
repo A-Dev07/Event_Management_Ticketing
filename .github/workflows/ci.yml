@@ -1,0 +1,140 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# A new push to the same PR cancels the previous run instead of queuing behind it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: Server
+    runs-on: ubuntu-latest
+
+    services:
+      mongo:
+        image: mongo:7
+        ports: ['27017:27017']
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand(\"ping\").ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      NODE_ENV: test
+      PORT: 5000
+      MONGO_URI: mongodb://localhost:27017/eventhub_ci
+      CLIENT_URL: http://localhost:5173
+      # CI-only throwaway secrets. Real ones live in Render's env settings.
+      JWT_ACCESS_SECRET: ci-access-secret-that-is-long-enough-to-pass-validation
+      JWT_REFRESH_SECRET: ci-refresh-secret-that-is-different-and-long-enough-ok
+      TICKET_SECRET: ci-ticket-secret-that-is-long-enough-to-pass-validation-x
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - run: npm ci
+        working-directory: server
+
+      - name: Audit production dependencies
+        working-directory: server
+        # Dev-only advisories shouldn't block a deploy; shipped code should.
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Seed
+        working-directory: server
+        run: npm run seed -- --wipe
+
+      - name: Smoke test the API
+        working-directory: server
+        # Boots the server, then exercises the paths most likely to break:
+        # auth, the public listing, and role enforcement.
+        run: |
+          node server.js &
+          PID=$!
+          trap "kill $PID 2>/dev/null" EXIT
+
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:5000/api/health > /dev/null && break
+            sleep 1
+          done
+
+          fail() { echo "✖ $1"; exit 1; }
+
+          curl -sf http://localhost:5000/api/health > /dev/null || fail "health check"
+          echo "✓ health"
+
+          TOKEN=$(curl -s -X POST http://localhost:5000/api/auth/login \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"user@eventhub.test","password":"User@123"}' \
+            | grep -o '"accessToken":"[^"]*"' | cut -d'"' -f4)
+          [ -n "$TOKEN" ] || fail "login returned no token"
+          echo "✓ login"
+
+          COUNT=$(curl -s http://localhost:5000/api/events | grep -o '"total":[0-9]*' | head -1 | cut -d: -f2)
+          [ "$COUNT" = "12" ] || fail "expected 12 seeded events, got $COUNT"
+          echo "✓ events listing"
+
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:5000/api/users \
+            -H "Authorization: Bearer $TOKEN")
+          [ "$CODE" = "403" ] || fail "RBAC: expected 403 for a user hitting /users, got $CODE"
+          echo "✓ RBAC"
+
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:5000/api/auth/me)
+          [ "$CODE" = "401" ] || fail "expected 401 without a token, got $CODE"
+          echo "✓ auth guard"
+
+  client:
+    name: Client
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - run: npm ci
+        working-directory: client
+
+      - name: Build
+        working-directory: client
+        env:
+          VITE_API_URL: http://localhost:5000/api
+        run: npm run build
+
+      - name: Check the bundle
+        working-directory: client
+        # A missing index.html means the build silently produced nothing.
+        run: |
+          test -f dist/index.html || { echo "✖ no index.html in dist"; exit 1; }
+          echo "✓ bundle: $(du -sh dist | cut -f1)"
+
+  docker:
+    name: Docker images
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Catches Dockerfile breakage before a deploy does.
+      - name: Build the API image
+        run: docker build --target production -t eventhub-api ./server
+
+      - name: Build the web image
+        run: docker build --target production --build-arg VITE_API_URL=http://localhost:5000/api -t eventhub-web ./client

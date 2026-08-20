@@ -1,0 +1,86 @@
+# EventHub — local development stack
+#
+# Quick start:
+#   docker compose up -d mongo     # just the database (recommended for dev)
+#   docker compose up              # full stack in containers
+#
+# The default dev workflow runs Mongo in Docker and the apps on the host,
+# so hot-reload is instant. The server/client services exist for the
+# "clone and run" path and as the basis for the production images.
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: eventhub-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: eventhub
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # Optional: web UI for inspecting the database at http://localhost:8081
+  mongo-express:
+    image: mongo-express:1.0.2
+    container_name: eventhub-mongo-ui
+    restart: unless-stopped
+    profiles: ["tools"]
+    ports:
+      - "8081:8081"
+    environment:
+      ME_CONFIG_MONGODB_URL: mongodb://mongo:27017
+      ME_CONFIG_BASICAUTH: "false"
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  server:
+    build:
+      context: ./server
+      target: development
+    container_name: eventhub-server
+    restart: unless-stopped
+    profiles: ["full"]
+    ports:
+      - "5000:5000"
+    env_file:
+      - ./server/.env
+    environment:
+      # Inside the compose network the host is "mongo", not "localhost"
+      MONGO_URI: mongodb://mongo:27017/eventhub
+      NODE_ENV: development
+    volumes:
+      - ./server:/app
+      - /app/node_modules
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  client:
+    build:
+      context: ./client
+      target: development
+    container_name: eventhub-client
+    restart: unless-stopped
+    profiles: ["full"]
+    ports:
+      - "5173:5173"
+    env_file:
+      - ./client/.env
+    environment:
+      VITE_API_URL: http://localhost:5000/api
+    volumes:
+      - ./client:/app
+      - /app/node_modules
+    depends_on:
+      - server
+
+volumes:
+  mongo-data:

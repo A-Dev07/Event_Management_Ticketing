@@ -1,0 +1,360 @@
+@import 'tailwindcss';
+
+/*
+ * ────────────────────────────────────────────────────────────
+ * EventHub design system — “TICKET STUB” (neo-brutalist gig poster)
+ * Owner: FE1 — see docs/TEAM.md
+ *
+ * Rules of the look:
+ *   · cream paper, near-black ink, acid yellow + flame orange accents
+ *   · 2px solid borders, HARD offset shadows — never blur, never glow
+ *   · Archivo Black display type, uppercase for big headings
+ *   · things are allowed to be slightly rotated, like stickers on a case
+ *
+ * Legacy note: the class names from the old glass design (.card, .btn-*,
+ * .glass, .gradient-text, --shadow-glow) are kept but RESTYLED, so every
+ * component picked up the new look without edits. The brand/accent color
+ * ramp is also remapped — brand-600 and accent-* all resolve to ink, which
+ * collapses every old `from-brand-600 to-accent-500` gradient into a flat
+ * poster color.
+ * ────────────────────────────────────────────────────────────
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Paper & ink */
+  --color-paper: #f3eee3;
+  --color-card: #fffcf4;
+  --color-ink: #161412;
+  --color-ink-800: #262320;
+  --color-ink-900: #161412;
+  --color-ink-950: #0d0c0a;
+
+  /* Poster accents */
+  --color-acid: #ffd02f;   /* highlighter yellow — the signature */
+  --color-flame: #ff4911;  /* safety orange */
+
+  /*
+   * Legacy brand ramp, remapped. brand-400 = acid (dark-mode links),
+   * brand-500 = flame (rings, eyebrows, tints), brand-600+ = ink — which
+   * makes every old brand→accent gradient render as solid ink.
+   */
+  --color-brand-50: #fff7dc;
+  --color-brand-100: #ffefb0;
+  --color-brand-200: #ffe583;
+  --color-brand-300: #ffdb57;
+  --color-brand-400: #ffd02f;
+  --color-brand-500: #ff4911;
+  --color-brand-600: #161412;
+  --color-brand-700: #161412;
+  --color-brand-800: #0d0c0a;
+  --color-brand-900: #0d0c0a;
+
+  --color-accent-400: #161412;
+  --color-accent-500: #161412;
+  --color-accent-600: #161412;
+
+  /* Semantic — flat and loud */
+  --color-success-500: #00a878;
+  --color-warning-500: #f5a300;
+  --color-danger-500: #e02d3c;
+  --color-info-500: #2f6bff;
+
+  --font-display: 'Archivo Black', 'Space Grotesk', ui-sans-serif, sans-serif;
+  --font-sans: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Space Mono', ui-monospace, monospace;
+
+  --radius-card: 2px;
+
+  --animate-marquee: marquee 26s linear infinite;
+}
+
+@keyframes marquee {
+  to { transform: translateX(-50%); }
+}
+
+/*
+ * Hard-shadow tokens. Light mode throws ink shadows; dark mode throws cream
+ * ones. Old token names kept so `shadow-[var(--shadow-glow)]` hovers keep
+ * working across the app.
+ */
+:root {
+  --hard: #161412;
+  --shadow-glass: 4px 4px 0 0 var(--hard);
+  --shadow-glow: 7px 7px 0 0 var(--hard);
+}
+
+.dark {
+  --hard: #f3eee3;
+}
+
+/* ── Base ──────────────────────────────────────────────────── */
+@layer base {
+
+html {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  transition: background-color 0.2s;
+}
+
+.dark body {
+  background: var(--color-ink-950);
+  color: var(--color-paper);
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  font-weight: 400; /* Archivo Black only ships one (very heavy) weight */
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+}
+
+/* Poster headings shout; card headings just speak loudly. */
+h1, h2 {
+  text-transform: uppercase;
+}
+
+/* Unclassed borders default to ink — the brutalist baseline. Utility classes
+   like border-slate-200 still win, keeping soft inner rules where intended. */
+*, ::before, ::after {
+  border-color: var(--color-ink);
+}
+
+.dark *, .dark ::before, .dark ::after {
+  border-color: var(--color-paper);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-flame);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--color-acid);
+  color: var(--color-ink);
+}
+
+} /* @layer base */
+
+/* ── Components (legacy class names, new look) ─────────────── */
+@layer components {
+
+.glass {
+  background: var(--color-paper);
+}
+
+.dark .glass {
+  background: var(--color-ink-950);
+}
+
+.card {
+  background: var(--color-card);
+  border: 2px solid var(--color-ink);
+  border-radius: var(--radius-card);
+  padding: 1.5rem;
+  box-shadow: var(--shadow-glass);
+}
+
+.dark .card {
+  background: var(--color-ink-900);
+  border-color: var(--color-paper);
+}
+
+.btn-primary, .btn-outline, .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.25rem;
+  font-weight: 700;
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border: 2px solid var(--color-ink);
+  border-radius: var(--radius-card);
+  box-shadow: 3px 3px 0 0 var(--hard);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+  cursor: pointer;
+}
+
+.btn-primary:hover:not(:disabled),
+.btn-outline:hover:not(:disabled),
+.btn:hover:not(:disabled) {
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 0 var(--hard);
+}
+
+.btn-primary:active:not(:disabled),
+.btn-outline:active:not(:disabled),
+.btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 0 var(--hard);
+}
+
+.btn-primary:disabled, .btn-outline:disabled, .btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--color-acid);
+  color: var(--color-ink);
+}
+
+/* Yellow stays yellow in the dark — the black border keeps it crisp. */
+.dark .btn-primary {
+  border-color: var(--color-ink);
+}
+
+.btn-outline {
+  background: var(--color-card);
+  color: var(--color-ink);
+}
+
+.dark .btn-outline {
+  background: var(--color-ink-900);
+  color: var(--color-paper);
+  border-color: var(--color-paper);
+}
+
+/* Ghost buttons stay quiet — they're the icon buttons everywhere. */
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  border-radius: var(--radius-card);
+  color: inherit;
+  transition: background-color 0.12s ease;
+  cursor: pointer;
+}
+
+.btn-ghost:hover:not(:disabled) { background: rgb(22 20 18 / 0.08); }
+.dark .btn-ghost:hover:not(:disabled) { background: rgb(243 238 227 / 0.12); }
+.btn-ghost:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.input {
+  width: 100%;
+  border: 2px solid var(--color-ink);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  padding: 0.65rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.input::placeholder { color: rgb(22 20 18 / 0.45); }
+
+.input:focus {
+  outline: none;
+  box-shadow: 3px 3px 0 0 var(--color-flame);
+}
+
+.dark .input {
+  background: var(--color-ink-900);
+  color: var(--color-paper);
+  border-color: var(--color-paper);
+}
+
+.dark .input::placeholder { color: rgb(243 238 227 / 0.45); }
+
+.label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/*
+ * Was a purple→pink gradient fill; now a highlighter swipe. Kept inline so
+ * the yellow bar hugs the text it marks.
+ */
+.gradient-text {
+  font-family: var(--font-display);
+  color: var(--color-ink);
+  background-image: linear-gradient(0deg, var(--color-acid) 0 34%, transparent 34%);
+  padding: 0 0.08em;
+}
+
+.dark .gradient-text {
+  color: var(--color-paper);
+  background-image: linear-gradient(0deg, rgb(255 73 17 / 0.75) 0 34%, transparent 34%);
+}
+
+.skeleton {
+  border-radius: var(--radius-card);
+  background: repeating-linear-gradient(
+    45deg,
+    rgb(22 20 18 / 0.05) 0 10px,
+    rgb(22 20 18 / 0.12) 10px 20px
+  );
+  animation: skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+.dark .skeleton {
+  background: repeating-linear-gradient(
+    45deg,
+    rgb(243 238 227 / 0.06) 0 10px,
+    rgb(243 238 227 / 0.14) 10px 20px
+  );
+}
+
+@keyframes skeleton-pulse {
+  50% { opacity: 0.55; }
+}
+
+/* Marquee strip — duplicate the content once and slide half its width. */
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: var(--animate-marquee);
+}
+
+/* Hollow poster type. The stroke must be an explicit color: with
+   `color: transparent`, a currentColor stroke would be transparent too. */
+.text-outline {
+  color: transparent;
+  -webkit-text-stroke: 2.5px var(--color-ink);
+}
+
+.dark .text-outline {
+  -webkit-text-stroke-color: var(--color-paper);
+}
+
+/* Subtle grid, like layout paper. Used behind the hero. */
+.paper-grid {
+  background-image:
+    linear-gradient(rgb(22 20 18 / 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(22 20 18 / 0.06) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+.dark .paper-grid {
+  background-image:
+    linear-gradient(rgb(243 238 227 / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(243 238 227 / 0.07) 1px, transparent 1px);
+}
+
+} /* @layer components */
+
+/* Respect users who have asked the OS to reduce motion. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
